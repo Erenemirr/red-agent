@@ -13,10 +13,3 @@ Closes #
 <!-- Çalıştırılan komut ve gerçek sonucu. Çalıştırılmayan şeyi yazma. -->
 
 ## Riskler ve geri alma
-
-## Mülakat soruları
-
-1.
-2.
-
-- [ ] Eren soruları cevaplayabildi
