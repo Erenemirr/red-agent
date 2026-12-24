@@ -19,3 +19,7 @@ reports/*.md
 # Loglar / OS
 *.log
 .DS_Store
+
+# Yerel planlama dokümanları ve Claude skill'leri — public repoda yok
+docs/
+.claude/
