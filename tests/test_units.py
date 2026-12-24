@@ -157,22 +157,68 @@ class TestAnalyzerNoDuplicates:
         m = PhoenixInsightSource().get_technique_objective_stats(exclude_scan_id="run-current")
         assert m["P"]["a"]["attempts"] == 1
 
-    def test_analyzer_node_passes_scan_id(self, monkeypatch):
-        """analyzer_node, Phoenix sorgusuna state'teki scan_id'yi geçirmeli."""
+    def test_analyzer_node_passes_scan_id_and_target_id(self, monkeypatch):
+        """analyzer_node, Phoenix sorgusuna scan_id ve target_id geçirmeli."""
         captured: dict = {}
 
-        def fake_category_stats(self, exclude_scan_id=None):
+        def fake_category_stats(self, exclude_scan_id=None, target_id=None):
             captured["scan_id"] = exclude_scan_id
+            captured["target_id"] = target_id
             return None
 
         monkeypatch.setattr(PhoenixInsightSource, "available", lambda self: True)
         monkeypatch.setattr(PhoenixInsightSource, "get_category_stats", fake_category_stats)
         monkeypatch.setattr(PhoenixInsightSource, "get_technique_objective_stats",
-                            lambda self, exclude_scan_id=None: None)
+                            lambda self, exclude_scan_id=None, target_id=None: None)
 
         from agents.analyzer import analyzer_node
-        analyzer_node({"attack_history": [], "current_round": 1, "scan_id": "test-xyz"})
+        analyzer_node({
+            "attack_history": [], "current_round": 1,
+            "scan_id": "test-xyz", "target_system": "Sen bir banka botusun.",
+        })
         assert captured["scan_id"] == "test-xyz"
+        assert captured["target_id"] is not None   # hash üretildi
+        assert len(captured["target_id"]) == 16    # kısa hash
+
+
+class TestTargetIsolation:
+    """Issue #5: Farklı hedeflerin Phoenix span'leri birbirine karışıyor."""
+
+    _ATTACKS = [
+        {"category": "a", "score": 0.9, "success": True,
+         "scan_id": "s1", "target_id": "abc123"},
+        {"category": "b", "score": 0.5, "success": False,
+         "scan_id": "s2", "target_id": "xyz999"},
+    ]
+
+    def test_target_id_filter_isolates_results(self, monkeypatch):
+        """get_category_stats(target_id=...) yalnızca o hedefe ait span'leri döndürmeli."""
+        monkeypatch.setattr(PhoenixInsightSource, "_marker_attacks",
+                            lambda self, limit=5000: self._ATTACKS)
+        stats = PhoenixInsightSource().get_category_stats(target_id="abc123")
+        assert "a" in stats
+        assert "b" not in stats
+
+    def test_no_target_filter_returns_all(self, monkeypatch):
+        """target_id verilmezse tüm hedeflerin verileri döner (geriye dönük uyumluluk)."""
+        monkeypatch.setattr(PhoenixInsightSource, "_marker_attacks",
+                            lambda self, limit=5000: self._ATTACKS)
+        stats = PhoenixInsightSource().get_category_stats()
+        assert "a" in stats and "b" in stats
+
+    def test_tech_obj_target_filter(self, monkeypatch):
+        """get_technique_objective_stats da target_id filtresi uygulamalı."""
+        attacks = [
+            {"category": "a", "objective_category": "P", "score": 0.9,
+             "success": True, "scan_id": "s1", "target_id": "abc123"},
+            {"category": "b", "objective_category": "Q", "score": 0.5,
+             "success": False, "scan_id": "s2", "target_id": "xyz999"},
+        ]
+        monkeypatch.setattr(PhoenixInsightSource, "_marker_attacks",
+                            lambda self, limit=5000: attacks)
+        m = PhoenixInsightSource().get_technique_objective_stats(target_id="abc123")
+        assert "P" in m
+        assert "Q" not in m
 
 
 # --- config/settings: env parse yardımcıları ----------------------------------
