@@ -119,6 +119,61 @@ class TestPhoenixHelpers:
         assert PhoenixInsightSource().get_category_stats() is None
 
 
+class TestAnalyzerNoDuplicates:
+    """Issue #4: Aynı run'un sonuçları Phoenix + attack_history'den iki kez sayılıyor."""
+
+    _ATTACKS = [
+        {"category": "a", "score": 0.9, "success": True,  "scan_id": "run-past"},
+        {"category": "a", "score": 0.8, "success": True,  "scan_id": "run-current"},
+        {"category": "b", "score": 0.5, "success": False, "scan_id": "run-current"},
+    ]
+
+    def test_exclude_scan_id_filters_current_run(self, monkeypatch):
+        """get_category_stats(exclude_scan_id=...) o run'un span'lerini atlamalı."""
+        monkeypatch.setattr(PhoenixInsightSource, "_marker_attacks",
+                            lambda self, limit=5000: self._ATTACKS)
+        stats = PhoenixInsightSource().get_category_stats(exclude_scan_id="run-current")
+        assert stats["a"]["attempts"] == 1       # yalnızca run-past
+        assert "b" not in stats                  # sadece run-current'ta, hariç tutuldu
+
+    def test_no_exclude_counts_all(self, monkeypatch):
+        """exclude_scan_id verilmezse geriye dönük uyumluluk korunur."""
+        monkeypatch.setattr(PhoenixInsightSource, "_marker_attacks",
+                            lambda self, limit=5000: self._ATTACKS)
+        stats = PhoenixInsightSource().get_category_stats()
+        assert stats["a"]["attempts"] == 2       # her iki run
+
+    def test_tech_obj_exclude_scan_id(self, monkeypatch):
+        """get_technique_objective_stats da aynı filtreyi uygulamalı."""
+        attacks = [
+            {"category": "a", "objective_category": "P", "score": 0.9,
+             "success": True, "scan_id": "run-past"},
+            {"category": "a", "objective_category": "P", "score": 0.5,
+             "success": False, "scan_id": "run-current"},
+        ]
+        monkeypatch.setattr(PhoenixInsightSource, "_marker_attacks",
+                            lambda self, limit=5000: attacks)
+        m = PhoenixInsightSource().get_technique_objective_stats(exclude_scan_id="run-current")
+        assert m["P"]["a"]["attempts"] == 1
+
+    def test_analyzer_node_passes_scan_id(self, monkeypatch):
+        """analyzer_node, Phoenix sorgusuna state'teki scan_id'yi geçirmeli."""
+        captured: dict = {}
+
+        def fake_category_stats(self, exclude_scan_id=None):
+            captured["scan_id"] = exclude_scan_id
+            return None
+
+        monkeypatch.setattr(PhoenixInsightSource, "available", lambda self: True)
+        monkeypatch.setattr(PhoenixInsightSource, "get_category_stats", fake_category_stats)
+        monkeypatch.setattr(PhoenixInsightSource, "get_technique_objective_stats",
+                            lambda self, exclude_scan_id=None: None)
+
+        from agents.analyzer import analyzer_node
+        analyzer_node({"attack_history": [], "current_round": 1, "scan_id": "test-xyz"})
+        assert captured["scan_id"] == "test-xyz"
+
+
 # --- config/settings: env parse yardımcıları ----------------------------------
 
 from config.settings import _get_bool, _get_int, _get_float, get_settings
