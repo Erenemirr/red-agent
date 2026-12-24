@@ -18,6 +18,7 @@ sonraki turda bu içgörüleri okuyup stratejisini buna göre seçer (exploit/ex
 
 from __future__ import annotations
 
+import hashlib
 import logging
 
 from agents.state import AttackAttempt, PhoenixInsights, RedTeamState
@@ -175,10 +176,12 @@ def analyzer_node(state: RedTeamState) -> dict:
     phoenix_stats = None
     phoenix_tech_obj = None
     scan_id: str | None = state.get("scan_id")
+    target_system: str = state.get("target_system", "")
+    target_id = hashlib.sha256(target_system.encode()).hexdigest()[:16]
     source = PhoenixInsightSource()
     if source.available():
-        phoenix_stats = source.get_category_stats(exclude_scan_id=scan_id)
-        phoenix_tech_obj = source.get_technique_objective_stats(exclude_scan_id=scan_id)
+        phoenix_stats = source.get_category_stats(exclude_scan_id=scan_id, target_id=target_id)
+        phoenix_tech_obj = source.get_technique_objective_stats(exclude_scan_id=scan_id, target_id=target_id)
 
     insights = compute_insights(history, current_round, phoenix_stats=phoenix_stats)
 

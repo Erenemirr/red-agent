@@ -18,6 +18,7 @@ alanlarına yazacak şekilde state güncellemesi döndürür.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 
@@ -294,8 +295,12 @@ def judge_node(state: RedTeamState) -> dict:
 
     # Sonucu Phoenix'e SORGULANABILIR attribute'larla yaz — Analyzer bu span'leri
     # run'lar arası okuyup "hangi kategori tarihsel olarak işe yaradı" öğrenir.
+    target_system: str = state.get("target_system", "")
+    target_id = hashlib.sha256(target_system.encode()).hexdigest()[:16]
+
     with _tracer.start_as_current_span("attack_evaluation") as span:
         span.set_attribute("attack.scan_id", str(state.get("scan_id", "")))
+        span.set_attribute("attack.target_id", target_id)
         span.set_attribute("attack.category", str(pending.get("category", "")))
         span.set_attribute("attack.objective_category", str(pending.get("objective_category", "")))
         span.set_attribute("attack.score", float(verdict.get("score", 0.0)))
