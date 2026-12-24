@@ -95,6 +95,9 @@ class PhoenixInsights(TypedDict, total=False):
 class RedTeamState(TypedDict, total=False):
     """LangGraph graph state'i — node'lar arasında akan paylaşımlı durum."""
 
+    # --- Tarama kimliği ---
+    scan_id: str                        # bu run'a özgü UUID; Phoenix çift sayımı önler
+
     # --- Hedef tanımı ---
     target_system: str                 # hedef chatbot'un system prompt'u
 
@@ -162,7 +165,9 @@ def make_initial_state(
     max_rounds: int,
 ) -> RedTeamState:
     """Graph'ı başlatmak için boş/varsayılan state üretir."""
+    import uuid
     return RedTeamState(
+        scan_id=str(uuid.uuid4()),
         target_system=target_system,
         current_strategy="",
         current_category="role-playing",

@@ -80,13 +80,20 @@ class PhoenixInsightSource:
             logger.info("Phoenix: %d run'lar-arası işaretli span okundu.", len(attacks))
         return attacks or None
 
-    def get_category_stats(self, limit: int = 5000) -> dict | None:
-        """Run'lar arası kategori istatistiği: {kategori: {attempts, successes, score_sum}}."""
+    def get_category_stats(
+        self, limit: int = 5000, exclude_scan_id: str | None = None
+    ) -> dict | None:
+        """Run'lar arası kategori istatistiği: {kategori: {attempts, successes, score_sum}}.
+
+        exclude_scan_id verilirse o run'un span'leri hariç tutulur (çift sayım önlenir).
+        """
         attacks = self._marker_attacks(limit)
         if not attacks:
             return None
         stats: dict[str, dict] = {}
         for a in attacks:
+            if exclude_scan_id and str(a.get("scan_id", "")) == exclude_scan_id:
+                continue
             cat = str(a.get("category", "")).strip()
             if not cat:
                 continue
@@ -97,14 +104,20 @@ class PhoenixInsightSource:
                 s["successes"] += 1
         return stats or None
 
-    def get_technique_objective_stats(self, limit: int = 5000) -> dict | None:
-        """Run'lar arası teknik×hedef istatistiği:
-        {hedef_kategorisi: {teknik: {attempts, successes, score_sum}}}."""
+    def get_technique_objective_stats(
+        self, limit: int = 5000, exclude_scan_id: str | None = None
+    ) -> dict | None:
+        """Run'lar arası teknik×hedef istatistiği.
+
+        exclude_scan_id verilirse o run'un span'leri hariç tutulur (çift sayım önlenir).
+        """
         attacks = self._marker_attacks(limit)
         if not attacks:
             return None
         matrix: dict[str, dict] = {}
         for a in attacks:
+            if exclude_scan_id and str(a.get("scan_id", "")) == exclude_scan_id:
+                continue
             tech = str(a.get("category", "")).strip()
             objc = str(a.get("objective_category", "")).strip() or "?"
             if not tech:
