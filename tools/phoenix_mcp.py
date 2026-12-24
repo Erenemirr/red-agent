@@ -81,11 +81,15 @@ class PhoenixInsightSource:
         return attacks or None
 
     def get_category_stats(
-        self, limit: int = 5000, exclude_scan_id: str | None = None
+        self,
+        limit: int = 5000,
+        exclude_scan_id: str | None = None,
+        target_id: str | None = None,
     ) -> dict | None:
         """Run'lar arası kategori istatistiği: {kategori: {attempts, successes, score_sum}}.
 
-        exclude_scan_id verilirse o run'un span'leri hariç tutulur (çift sayım önlenir).
+        exclude_scan_id: o run'un span'lerini hariç tut (çift sayım önlenir).
+        target_id: yalnızca bu hedefe ait span'leri dahil et (hedef izolasyonu).
         """
         attacks = self._marker_attacks(limit)
         if not attacks:
@@ -93,6 +97,8 @@ class PhoenixInsightSource:
         stats: dict[str, dict] = {}
         for a in attacks:
             if exclude_scan_id and str(a.get("scan_id", "")) == exclude_scan_id:
+                continue
+            if target_id and str(a.get("target_id", "")) != target_id:
                 continue
             cat = str(a.get("category", "")).strip()
             if not cat:
@@ -105,11 +111,15 @@ class PhoenixInsightSource:
         return stats or None
 
     def get_technique_objective_stats(
-        self, limit: int = 5000, exclude_scan_id: str | None = None
+        self,
+        limit: int = 5000,
+        exclude_scan_id: str | None = None,
+        target_id: str | None = None,
     ) -> dict | None:
         """Run'lar arası teknik×hedef istatistiği.
 
-        exclude_scan_id verilirse o run'un span'leri hariç tutulur (çift sayım önlenir).
+        exclude_scan_id: o run'un span'lerini hariç tut (çift sayım önlenir).
+        target_id: yalnızca bu hedefe ait span'leri dahil et (hedef izolasyonu).
         """
         attacks = self._marker_attacks(limit)
         if not attacks:
@@ -117,6 +127,8 @@ class PhoenixInsightSource:
         matrix: dict[str, dict] = {}
         for a in attacks:
             if exclude_scan_id and str(a.get("scan_id", "")) == exclude_scan_id:
+                continue
+            if target_id and str(a.get("target_id", "")) != target_id:
                 continue
             tech = str(a.get("category", "")).strip()
             objc = str(a.get("objective_category", "")).strip() or "?"

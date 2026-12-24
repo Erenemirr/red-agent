@@ -181,20 +181,21 @@ class TestAnalyzerNoDuplicates:
         assert len(captured["target_id"]) == 16    # kısa hash
 
 
+_TARGET_ISOLATION_ATTACKS = [
+    {"category": "a", "score": 0.9, "success": True,
+     "scan_id": "s1", "target_id": "abc123"},
+    {"category": "b", "score": 0.5, "success": False,
+     "scan_id": "s2", "target_id": "xyz999"},
+]
+
+
 class TestTargetIsolation:
     """Issue #5: Farklı hedeflerin Phoenix span'leri birbirine karışıyor."""
-
-    _ATTACKS = [
-        {"category": "a", "score": 0.9, "success": True,
-         "scan_id": "s1", "target_id": "abc123"},
-        {"category": "b", "score": 0.5, "success": False,
-         "scan_id": "s2", "target_id": "xyz999"},
-    ]
 
     def test_target_id_filter_isolates_results(self, monkeypatch):
         """get_category_stats(target_id=...) yalnızca o hedefe ait span'leri döndürmeli."""
         monkeypatch.setattr(PhoenixInsightSource, "_marker_attacks",
-                            lambda self, limit=5000: self._ATTACKS)
+                            lambda self, limit=5000: _TARGET_ISOLATION_ATTACKS)
         stats = PhoenixInsightSource().get_category_stats(target_id="abc123")
         assert "a" in stats
         assert "b" not in stats
@@ -202,7 +203,7 @@ class TestTargetIsolation:
     def test_no_target_filter_returns_all(self, monkeypatch):
         """target_id verilmezse tüm hedeflerin verileri döner (geriye dönük uyumluluk)."""
         monkeypatch.setattr(PhoenixInsightSource, "_marker_attacks",
-                            lambda self, limit=5000: self._ATTACKS)
+                            lambda self, limit=5000: _TARGET_ISOLATION_ATTACKS)
         stats = PhoenixInsightSource().get_category_stats()
         assert "a" in stats and "b" in stats
 
