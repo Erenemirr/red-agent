@@ -22,7 +22,7 @@ import hashlib
 import logging
 
 from agents.state import AttackAttempt, PhoenixInsights, RedTeamState
-from tools.phoenix_mcp import PhoenixInsightSource
+from tools.phoenix_insight import PhoenixInsightSource
 
 logger = logging.getLogger(__name__)
 

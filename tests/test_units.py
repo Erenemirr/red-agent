@@ -74,7 +74,7 @@ class TestUsage:
 
 # --- tools/phoenix_mcp: aggregate + yardımcılar -------------------------------
 
-from tools.phoenix_mcp import _to_float as _px_float, _truthy, PhoenixInsightSource
+from tools.phoenix_insight import _to_float as _px_float, _truthy, PhoenixInsightSource
 
 
 class TestPhoenixHelpers:

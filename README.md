@@ -121,7 +121,7 @@ red-agent/
 ├── eval/llm_judge.py       # LLM-as-a-judge (Gemini structured output)
 ├── tools/
 │   ├── gemini.py           # central google-genai client
-│   ├── phoenix_mcp.py      # Phoenix read-back (cross-run category stats)
+│   ├── phoenix_insight.py      # Phoenix read-back (cross-run category stats)
 │   └── usage.py            # API call counter (free-tier awareness)
 ├── data/
 │   ├── attack_categories.json    # 12 attack techniques
@@ -238,7 +238,7 @@ generates a fundamentally different angle instead of repeating itself.
 
 **Cross-run learning.** The Judge writes each result as an `attack_evaluation` span with
 `attack.category / score / success` attributes. On later runs the Analyzer queries Phoenix
-(`tools/phoenix_mcp.py`) and blends that historical data with the current run — so the agent
+(`tools/phoenix_insight.py`) and blends that historical data with the current run — so the agent
 gets smarter across sessions, not just within one.
 
 ## Attack repertoire
