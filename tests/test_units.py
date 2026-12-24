@@ -648,3 +648,40 @@ class TestApiSecurityIntegration:
         from api import app
         client = TestClient(app)
         assert client.get("/health").status_code == 200  # /health auth'suz
+
+
+class TestSQLiteCheckpoint:
+    """Issue #6: Sunucu yeniden başlatma sonrası checkpoint kaybolmamalı."""
+
+    def test_build_graph_uses_sqlite_not_memory(self):
+        """build_graph() SqliteSaver döndürmeli, MemorySaver değil."""
+        from langgraph.checkpoint.memory import MemorySaver
+        from langgraph.checkpoint.sqlite import SqliteSaver
+        from main import build_graph
+        g = build_graph()
+        assert not isinstance(g.checkpointer, MemorySaver), (
+            "build_graph MemorySaver kullanıyor — sunucu yeniden başlatınca checkpoint kaybolur"
+        )
+        assert isinstance(g.checkpointer, SqliteSaver)
+
+    def test_checkpoint_survives_new_graph_instance(self, tmp_path):
+        """Aynı DB dosyasına bağlanan iki ayrı graph, aynı thread state'ini görmeli."""
+        import sqlite3
+        from langgraph.checkpoint.sqlite import SqliteSaver
+        from agents.state import make_initial_state
+        from main import build_state_graph
+
+        db = str(tmp_path / "cp.db")
+        thread_id = "test-thread-restart"
+
+        with sqlite3.connect(db, check_same_thread=False) as conn:
+            g1 = build_state_graph().compile(checkpointer=SqliteSaver(conn))
+            state = make_initial_state("Test hedef", max_rounds=1)
+            config = {"configurable": {"thread_id": thread_id}, "recursion_limit": 10}
+            g1.invoke(state, config)
+
+        # Yeni bağlantı = yeni "process"
+        with sqlite3.connect(db, check_same_thread=False) as conn2:
+            g2 = build_state_graph().compile(checkpointer=SqliteSaver(conn2))
+            snap = g2.get_state({"configurable": {"thread_id": thread_id}})
+            assert snap.values, "İkinci graph instance checkpoint'i okumalıydı"

@@ -21,7 +21,9 @@ import logging
 import uuid
 from pathlib import Path
 
-from langgraph.checkpoint.memory import MemorySaver
+import sqlite3
+
+from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 
@@ -134,13 +136,19 @@ def build_state_graph() -> StateGraph:
     return graph
 
 
-def build_graph():
-    """CLI için: MemorySaver ile derlenmiş graph (interrupt/resume destekli)."""
-    return build_state_graph().compile(checkpointer=MemorySaver())
+def _make_checkpointer(db_path: str = "checkpoints.db") -> SqliteSaver:
+    """SQLite checkpointer oluşturur. Aynı dosyaya iki process bağlanabilir."""
+    conn = sqlite3.connect(db_path, check_same_thread=False)
+    return SqliteSaver(conn)
 
 
-# API için paylaşılan TEK graph örneği. MemorySaver'ı süreç boyunca yaşadığı için
-# /scan ile /resume arasında thread_id'ye göre durumu hatırlar (interaktif resume).
+def build_graph(db_path: str = "checkpoints.db"):
+    """SQLite checkpointer ile derlenmiş graph (interrupt/resume + yeniden başlatma destekli)."""
+    return build_state_graph().compile(checkpointer=_make_checkpointer(db_path))
+
+
+# API için paylaşılan TEK graph örneği. SQLite dosyası süreç yeniden başlasa da
+# /resume aynı thread_id'ye ait checkpoint'i bulur.
 _app_graph = None
 
 

@@ -23,3 +23,4 @@ reports/*.md
 # Yerel planlama dokümanları ve Claude skill'leri — public repoda yok
 docs/
 .claude/
+checkpoints.db
