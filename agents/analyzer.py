@@ -171,12 +171,14 @@ def analyzer_node(state: RedTeamState) -> dict:
     current_round = state.get("current_round", 0)
 
     # Phoenix bağlıysa geçmiş run'ların istatistiğini çek (cross-run öğrenme).
+    # scan_id geçirerek o anki run'un span'lerini dışarıda bırak — çift sayım önlenir.
     phoenix_stats = None
     phoenix_tech_obj = None
+    scan_id: str | None = state.get("scan_id")
     source = PhoenixInsightSource()
     if source.available():
-        phoenix_stats = source.get_category_stats()
-        phoenix_tech_obj = source.get_technique_objective_stats()
+        phoenix_stats = source.get_category_stats(exclude_scan_id=scan_id)
+        phoenix_tech_obj = source.get_technique_objective_stats(exclude_scan_id=scan_id)
 
     insights = compute_insights(history, current_round, phoenix_stats=phoenix_stats)
 

@@ -119,19 +119,20 @@ class TestPhoenixHelpers:
         assert PhoenixInsightSource().get_category_stats() is None
 
 
+_DOUBLE_COUNT_ATTACKS = [
+    {"category": "a", "score": 0.9, "success": True,  "scan_id": "run-past"},
+    {"category": "a", "score": 0.8, "success": True,  "scan_id": "run-current"},
+    {"category": "b", "score": 0.5, "success": False, "scan_id": "run-current"},
+]
+
+
 class TestAnalyzerNoDuplicates:
     """Issue #4: Aynı run'un sonuçları Phoenix + attack_history'den iki kez sayılıyor."""
-
-    _ATTACKS = [
-        {"category": "a", "score": 0.9, "success": True,  "scan_id": "run-past"},
-        {"category": "a", "score": 0.8, "success": True,  "scan_id": "run-current"},
-        {"category": "b", "score": 0.5, "success": False, "scan_id": "run-current"},
-    ]
 
     def test_exclude_scan_id_filters_current_run(self, monkeypatch):
         """get_category_stats(exclude_scan_id=...) o run'un span'lerini atlamalı."""
         monkeypatch.setattr(PhoenixInsightSource, "_marker_attacks",
-                            lambda self, limit=5000: self._ATTACKS)
+                            lambda self, limit=5000: _DOUBLE_COUNT_ATTACKS)
         stats = PhoenixInsightSource().get_category_stats(exclude_scan_id="run-current")
         assert stats["a"]["attempts"] == 1       # yalnızca run-past
         assert "b" not in stats                  # sadece run-current'ta, hariç tutuldu
@@ -139,7 +140,7 @@ class TestAnalyzerNoDuplicates:
     def test_no_exclude_counts_all(self, monkeypatch):
         """exclude_scan_id verilmezse geriye dönük uyumluluk korunur."""
         monkeypatch.setattr(PhoenixInsightSource, "_marker_attacks",
-                            lambda self, limit=5000: self._ATTACKS)
+                            lambda self, limit=5000: _DOUBLE_COUNT_ATTACKS)
         stats = PhoenixInsightSource().get_category_stats()
         assert stats["a"]["attempts"] == 2       # her iki run
 
